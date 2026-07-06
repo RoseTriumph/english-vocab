@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#FFB5C2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="单词打卡">
+    <meta name="description" content="马卡龙可爱风英语单词打卡学习应用">
+    <title>🌸 单词打卡 - Macaron English</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%23FFB5C2'/><text x='96' y='120' font-size='100' text-anchor='middle'>📖</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ==================== PWA 安装引导弹窗 ==================== -->
+<div class="install-overlay" id="installOverlay">
+    <div class="install-dialog">
+        <div class="install-cat">🐱</div>
+        <h3>添加到手机桌面 ✨</h3>
+        <p>像APP一样使用，随时随地背单词！</p>
+        <div class="install-steps" id="installSteps">
+            <!-- 动态生成安装步骤 -->
+        </div>
+        <div class="install-actions">
+            <button class="btn btn-install" id="btnInstall" style="display:none;">📲 一键安装</button>
+            <button class="btn btn-ghost" id="btnDismissInstall">我知道了</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 打卡成功弹窗 ==================== -->
+<div class="checkin-overlay" id="checkinOverlay">
+    <div class="checkin-dialog">
+        <div class="checkin-animation">
+            <span class="checkin-star">⭐</span>
+            <span class="checkin-cat">🐱</span>
+            <span class="checkin-candy">🍬</span>
+        </div>
+        <h2>🎉 打卡成功！</h2>
+        <p id="checkinMsg">今天又进步了一点点~</p>
+        <div class="checkin-stats" id="checkinStats"></div>
+        <button class="btn btn-primary" onclick="closeCheckin()">太棒了！</button>
+    </div>
+</div>
+
+<!-- ==================== 应用容器 ==================== -->
+<div class="app-container" id="appContainer">
+
+    <!-- ===== 页面1: 背词首页 ===== -->
+    <div class="page active" id="page-home">
+        <header class="page-header">
+            <div class="header-clouds">
+                <span class="cloud cloud-1">☁️</span>
+                <span class="cloud cloud-2">☁️</span>
+                <span class="cloud cloud-3">☁️</span>
+            </div>
+            <h1>🌸 单词打卡</h1>
+            <p class="header-subtitle">每天进步一点点~</p>
+            <div class="header-stats-mini">
+                <span>📚 <span id="homeBookName">中考英语</span></span>
+                <span>🔥 连续 <span id="homeStreak">0</span> 天</span>
+            </div>
+        </header>
+
+        <!-- 每日任务卡片 -->
+        <section class="section-card daily-task">
+            <div class="task-header">
+                <span class="task-icon">📋</span>
+                <h3>今日任务</h3>
+                <span class="task-badge" id="taskBadge">待完成</span>
+            </div>
+            <div class="task-progress">
+                <div class="task-item">
+                    <span>🆕 新学单词</span>
+                    <span class="task-num"><b id="newDone">0</b> / <span id="newTarget">10</span></span>
+                </div>
+                <div class="task-item">
+                    <span>🔄 复习单词</span>
+                    <span class="task-num"><b id="reviewDone">0</b> / <span id="reviewTarget">20</span></span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="taskProgressFill"></div>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="btnStartLearn" onclick="startLearning()">
+                🚀 开始学习
+            </button>
+        </section>
+
+        <!-- 快捷入口 -->
+        <section class="section-card quick-actions">
+            <div class="quick-grid">
+                <div class="quick-item" onclick="startReview()">
+                    <span class="quick-icon">📝</span>
+                    <span>复习旧词</span>
+                </div>
+                <div class="quick-item" onclick="switchTab('test')">
+                    <span class="quick-icon">🎯</span>
+                    <span>自测中心</span>
+                </div>
+                <div class="quick-item" onclick="switchTab('stats')">
+                    <span class="quick-icon">📊</span>
+                    <span>学习统计</span>
+                </div>
+                <div class="quick-item" onclick="switchTab('books')">
+                    <span class="quick-icon">📚</span>
+                    <span>切换词书</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 当前学习单词预览卡片 -->
+        <section class="section-card word-preview" id="wordPreviewCard" style="display:none;">
+            <div class="word-preview-header">
+                <span>🐱 当前单词</span>
+                <span class="word-badge" id="wordStatusBadge"></span>
+            </div>
+            <div class="word-preview-content" id="wordPreviewContent"></div>
+        </section>
+    </div>
+
+    <!-- ===== 学习卡片浮层（全屏） ===== -->
+    <div class="learn-overlay" id="learnOverlay">
+        <div class="learn-container">
+            <div class="learn-header">
+                <button class="btn-icon" onclick="closeLearn()">✕</button>
+                <span class="learn-counter" id="learnCounter">1/10</span>
+                <span class="learn-type-badge" id="learnTypeBadge">新学</span>
+            </div>
+            <!-- 翻转卡片 -->
+            <div class="flip-card" id="flipCard">
+                <div class="flip-card-inner" id="flipCardInner">
+                    <!-- 正面：英文 -->
+                    <div class="flip-card-front">
+                        <div class="card-decor-top">🌸 ☁️ 🌸</div>
+                        <h2 class="card-word" id="cardWord">abandon</h2>
+                        <p class="card-hint">点击卡片查看释义 👆</p>
+                        <button class="btn btn-small btn-speak" onclick="event.stopPropagation(); speakWord()">
+                            🔊 朗读
+                        </button>
+                        <div class="card-decor-bottom">🐱 📖 🍬</div>
+                    </div>
+                    <!-- 反面：详细信息 -->
+                    <div class="flip-card-back">
+                        <div class="card-detail">
+                            <h2 class="card-word-small" id="cardWordBack">abandon</h2>
+                            <p class="card-phonetic"><span id="cardPhoneticUK">英 /əˈbændən/</span> <span id="cardPhoneticUS">美 /əˈbændən/</span></p>
+                            <div class="card-meanings" id="cardMeanings"></div>
+                            <div class="card-etymology" id="cardEtymology"></div>
+                            <div class="card-sentences" id="cardSentences"></div>
+                        </div>
+                        <button class="btn btn-small btn-speak" onclick="event.stopPropagation(); speakWord()">
+                            🔊 朗读
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- 标记按钮 -->
+            <div class="mark-buttons">
+                <button class="btn btn-mark btn-forgotten" onclick="markWord('forgotten')">
+                    😰<br>完全遗忘
+                </button>
+                <button class="btn btn-mark btn-fuzzy" onclick="markWord('fuzzy')">
+                    🤔<br>有点模糊
+                </button>
+                <button class="btn btn-mark btn-mastered" onclick="markWord('mastered')">
+                    😎<br>已掌握
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 页面2: 词书管理 ===== -->
+    <div class="page" id="page-books">
+        <header class="page-header page-header-compact">
+            <h1>📚 词书管理</h1>
+            <p class="header-subtitle">选择词书，开始学习之旅</p>
+        </header>
+
+        <!-- 当前选中词书 -->
+        <section class="section-card current-book">
+            <div class="current-book-info">
+                <span class="book-emoji">📖</span>
+                <div>
+                    <h3 id="currentBookName">中考英语</h3>
+                    <p>当前词书 · <span id="currentBookCount">0</span> 个单词</p>
+                </div>
+            </div>
+            <div class="current-book-stats">
+                <div class="mini-stat"><span class="mini-stat-num" id="cbMastered">0</span>已掌握</div>
+                <div class="mini-stat"><span class="mini-stat-num" id="cbLearning">0</span>学习中</div>
+                <div class="mini-stat"><span class="mini-stat-num" id="cbNew">0</span>未学</div>
+            </div>
+        </section>
+
+        <!-- 内置词书列表 -->
+        <section class="section-card">
+            <h3 class="section-title">📕 内置词书</h3>
+            <div class="book-list" id="builtinBookList">
+                <!-- 动态生成 -->
+            </div>
+        </section>
+
+        <!-- 自定义单词 -->
+        <section class="section-card">
+            <h3 class="section-title">✏️ 自定义单词</h3>
+            <button class="btn btn-secondary btn-block" onclick="showAddWordForm()">
+                ➕ 添加自定义单词
+            </button>
+            <div class="custom-word-list" id="customWordList">
+                <!-- 动态生成 -->
+            </div>
+        </section>
+    </div>
+
+    <!-- ===== 添加/编辑自定义单词弹窗 ===== -->
+    <div class="modal-overlay" id="wordFormOverlay">
+        <div class="modal-dialog">
+            <h3 id="wordFormTitle">✏️ 添加自定义单词</h3>
+            <form id="wordForm" onsubmit="saveCustomWord(event)">
+                <input type="hidden" id="wfId">
+                <div class="form-group">
+                    <label>英文单词 *</label>
+                    <input type="text" id="wfEnglish" required placeholder="如：serendipity">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>英音音标</label>
+                        <input type="text" id="wfPhoneticUK" placeholder="/ˌserənˈdɪpəti/">
+                    </div>
+                    <div class="form-group">
+                        <label>美音音标</label>
+                        <input type="text" id="wfPhoneticUS" placeholder="/ˌserənˈdɪpəti/">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>中文释义 *（用逗号分隔多个释义）</label>
+                    <input type="text" id="wfMeanings" required placeholder="n.意外发现珍奇事物的本领, 缘分">
+                </div>
+                <div class="form-group">
+                    <label>词源/词根</label>
+                    <input type="text" id="wfEtymology" placeholder="由Horace Walpole于1754年创造">
+                </div>
+                <div class="form-group">
+                    <label>例句（用 | 分隔多条）</label>
+                    <textarea id="wfSentences" rows="2" placeholder="It was pure serendipity that I found my dream job. | 我能找到理想工作纯属机缘巧合。"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeWordForm()">取消</button>
+                    <button type="submit" class="btn btn-primary">💾 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== 页面3: 自测中心 ===== -->
+    <div class="page" id="page-test">
+        <header class="page-header page-header-compact">
+            <h1>🎯 自测中心</h1>
+            <p class="header-subtitle">检验你的学习成果</p>
+        </header>
+
+        <!-- 测试设置 -->
+        <section class="section-card" id="testSetup">
+            <h3 class="section-title">⚙️ 测试设置</h3>
+            <div class="test-mode-select">
+                <button class="btn btn-mode active" data-mode="en2cn" onclick="selectTestMode('en2cn', this)">
+                    🇬🇧 → 🇨🇳<br>英译中
+                </button>
+                <button class="btn btn-mode" data-mode="cn2en" onclick="selectTestMode('cn2en', this)">
+                    🇨🇳 → 🇬🇧<br>中译英
+                </button>
+            </div>
+            <div class="form-group">
+                <label>题目数量：<b id="testCountLabel">10</b> 题</label>
+                <input type="range" id="testCountRange" min="5" max="30" value="10" step="5"
+                       oninput="document.getElementById('testCountLabel').textContent=this.value">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="startTest()">
+                🚀 开始测试
+            </button>
+        </section>
+
+        <!-- 答题界面 -->
+        <section class="section-card" id="testQuiz" style="display:none;">
+            <div class="quiz-header">
+                <span class="quiz-counter" id="quizCounter">第 1/10 题</span>
+                <button class="btn btn-ghost btn-small" onclick="endTest()">结束测试</button>
+            </div>
+            <div class="quiz-question" id="quizQuestion"></div>
+            <div class="quiz-options" id="quizOptions"></div>
+        </section>
+
+        <!-- 测试报告 -->
+        <section class="section-card" id="testReport" style="display:none;">
+            <h3 class="section-title">📊 测试报告</h3>
+            <div class="report-grid">
+                <div class="report-item">
+                    <span class="report-num" id="reportTotal">0</span>
+                    <span>总题数</span>
+                </div>
+                <div class="report-item report-correct">
+                    <span class="report-num" id="reportCorrect">0</span>
+                    <span>✅ 正确</span>
+                </div>
+                <div class="report-item report-wrong">
+                    <span class="report-num" id="reportWrong">0</span>
+                    <span>❌ 错误</span>
+                </div>
+                <div class="report-item">
+                    <span class="report-num" id="reportRate">0%</span>
+                    <span>正确率</span>
+                </div>
+            </div>
+            <div class="report-actions">
+                <button class="btn btn-secondary" onclick="reviewMistakes()">📝 复习错题</button>
+                <button class="btn btn-primary" onclick="resetTest()">🔄 再来一次</button>
+            </div>
+        </section>
+
+        <!-- 错题本 -->
+        <section class="section-card" id="mistakeBook" style="display:none;">
+            <h3 class="section-title">📕 错题本</h3>
+            <div id="mistakeList"></div>
+            <button class="btn btn-ghost btn-block" onclick="clearMistakes()">🗑️ 清空错题本</button>
+        </section>
+    </div>
+
+    <!-- ===== 页面4: 数据统计 ===== -->
+    <div class="page" id="page-stats">
+        <header class="page-header page-header-compact">
+            <h1>📊 学习统计</h1>
+            <p class="header-subtitle">记录每一步成长</p>
+        </header>
+
+        <!-- 全局汇总 -->
+        <section class="section-card">
+            <h3 class="section-title">📋 全局汇总</h3>
+            <div class="stats-summary">
+                <div class="stat-card">
+                    <span class="stat-icon">📚</span>
+                    <span class="stat-num" id="statTotalLearned">0</span>
+                    <span class="stat-label">累计背诵</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">😎</span>
+                    <span class="stat-num" id="statMastered">0</span>
+                    <span class="stat-label">熟练掌握</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">🤔</span>
+                    <span class="stat-num" id="statFuzzy">0</span>
+                    <span class="stat-label">有点模糊</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">😰</span>
+                    <span class="stat-num" id="statForgotten">0</span>
+                    <span class="stat-label">完全遗忘</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 周进度柱状图 -->
+        <section class="section-card">
+            <h3 class="section-title">📈 本周进度</h3>
+            <div class="chart-container">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </section>
+
+        <!-- 打卡日历 -->
+        <section class="section-card">
+            <h3 class="section-title">📅 打卡日历</h3>
+            <div class="calendar-strip" id="calendarStrip">
+                <!-- 动态生成近30天 -->
+            </div>
+            <p class="calendar-streak">🔥 连续打卡 <b id="calendarStreak">0</b> 天</p>
+        </section>
+
+        <!-- 操作 -->
+        <section class="section-card">
+            <button class="btn btn-ghost btn-block" onclick="clearWeeklyStats()">
+                🗑️ 清空本周统计
+            </button>
+        </section>
+    </div>
+
+    <!-- ===== 页面5: 系统设置 ===== -->
+    <div class="page" id="page-settings">
+        <header class="page-header page-header-compact">
+            <h1>⚙️ 系统设置</h1>
+            <p class="header-subtitle">定制你的学习体验</p>
+        </header>
+
+        <!-- 每日学习设置 -->
+        <section class="section-card">
+            <h3 class="section-title">📋 每日学习设置</h3>
+            <div class="form-group">
+                <label>每日新学单词：<b id="dailyNewLabel">10</b> 个</label>
+                <input type="range" id="dailyNewRange" min="1" max="50" value="10"
+                       oninput="document.getElementById('dailyNewLabel').textContent=this.value; saveSettings();">
+            </div>
+            <div class="form-group">
+                <label>每日复习单词：<b id="dailyReviewLabel">20</b> 个</label>
+                <input type="range" id="dailyReviewRange" min="1" max="100" value="20"
+                       oninput="document.getElementById('dailyReviewLabel').textContent=this.value; saveSettings();">
+            </div>
+        </section>
+
+        <!-- 主题设置 -->
+        <section class="section-card">
+            <h3 class="section-title">🎨 主题设置</h3>
+            <div class="theme-toggle">
+                <button class="btn btn-theme active" data-theme="light" onclick="setTheme('light', this)">
+                    ☀️ 浅色可爱
+                </button>
+                <button class="btn btn-theme" data-theme="dark" onclick="setTheme('dark', this)">
+                    🌙 深色柔和
+                </button>
+            </div>
+        </section>
+
+        <!-- PWA 安装 -->
+        <section class="section-card">
+            <h3 class="section-title">📲 PWA 安装</h3>
+            <button class="btn btn-secondary btn-block" onclick="showInstallPrompt()">
+                📲 添加到手机桌面
+            </button>
+            <p class="setting-hint">添加到桌面后可像APP一样全屏使用，支持离线学习~</p>
+        </section>
+
+        <!-- 数据管理 -->
+        <section class="section-card">
+            <h3 class="section-title">🗄️ 数据管理</h3>
+            <button class="btn btn-warning btn-block" onclick="resetCurrentBook()">
+                🔄 重置当前词书进度
+            </button>
+            <button class="btn btn-danger btn-block" onclick="clearAllData()">
+                ⚠️ 清空所有本地数据
+            </button>
+        </section>
+
+        <!-- 关于 -->
+        <section class="section-card about-card">
+            <p class="about-text">🌸 马卡龙英语单词打卡 v1.0</p>
+            <p class="about-text">🐱 每天进步一点点~</p>
+        </section>
+    </div>
+
+    <!-- ===== 底部导航栏 ===== -->
+    <nav class="bottom-nav" id="bottomNav">
+        <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-label">背词首页</span>
+        </button>
+        <button class="nav-item" data-tab="books" onclick="switchTab('books')">
+            <span class="nav-icon">📚</span>
+            <span class="nav-label">词书管理</span>
+        </button>
+        <button class="nav-item" data-tab="test" onclick="switchTab('test')">
+            <span class="nav-icon">🎯</span>
+            <span class="nav-label">自测中心</span>
+        </button>
+        <button class="nav-item" data-tab="stats" onclick="switchTab('stats')">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">数据统计</span>
+        </button>
+        <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-label">系统设置</span>
+        </button>
+    </nav>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
